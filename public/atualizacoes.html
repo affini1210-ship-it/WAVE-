@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Atualizações — WAVE</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800;900&family=Rajdhani:wght@400;500;600;700&family=Bebas+Neue&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/style.css" />
+<link rel="stylesheet" href="/css/pages.css" />
+</head>
+<body>
+
+<div id="nav-slot"></div>
+
+<main>
+<div class="page-wrap">
+  <div class="page-hero reveal">
+    <div class="page-hero-content">
+      <div class="page-hero-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4"/><path d="m16.24 7.76 2.83-2.83"/><path d="M18 12h4"/><path d="m16.24 16.24 2.83 2.83"/><path d="M12 18v4"/><path d="m4.93 19.07 2.83-2.83"/><path d="M2 12h4"/><path d="m4.93 4.93 2.83 2.83"/></svg>
+      </div>
+      <div class="page-hero-text">
+        <span class="eyebrow-tag">Changelog</span>
+        <h1>Atualizações <span class="accent">do Servidor</span></h1>
+        <p>Acompanhe todas as novidades, melhorias e correções. A WAVE evolui com a comunidade — toda semana, mais conteúdo.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="reveal d-1" style="margin-bottom: 24px;">
+    <div class="search-bar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input type="text" id="search" placeholder="Buscar atualização..." />
+    </div>
+  </div>
+
+  <div id="updates-area" class="reveal d-2">
+    <div class="loading-state"><span class="spinner"></span> Carregando atualizações…</div>
+  </div>
+</div>
+</main>
+
+<div id="footer-slot"></div>
+
+<script src="/js/main.js"></script>
+<script src="/js/layout.js"></script>
+<script src="/js/auth.js"></script>
+<script>
+let allUpdates = [];
+
+function escapeHtml(s) {
+  return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function renderUpdates(updates) {
+  const area = document.getElementById('updates-area');
+  if (!updates.length) {
+    area.innerHTML = '<div class="empty">Nenhuma atualização encontrada.</div>';
+    return;
+  }
+  area.innerHTML = updates.map(u => `
+    <article class="update-card ${u.is_new ? 'new' : ''}">
+      <div class="update-head">
+        <div class="update-title-block">
+          <h3>
+            ${escapeHtml(u.title)}
+            ${u.is_new ? '<span class="badge badge--new">NOVO</span>' : ''}
+          </h3>
+          ${u.subtitle ? `<div class="subtitle">${escapeHtml(u.subtitle)}</div>` : ''}
+        </div>
+        <div class="update-meta">
+          <div>${WAVE.fmt.date(u.update_date)}</div>
+          ${u.author_name ? `
+            <div class="author">
+              <span class="av">${u.author_name.charAt(0).toUpperCase()}</span>
+              <span>@${escapeHtml(u.author_name)}</span>
+            </div>` : ''}
+        </div>
+      </div>
+      ${u.categories && u.categories.length ? `
+        <div class="update-cats">
+          ${u.categories.map(c => `<span class="cat-chip">${escapeHtml(c)}</span>`).join('')}
+        </div>
+      ` : ''}
+      <div class="update-items">
+        ${u.items.map(it => `
+          <div class="update-item">
+            <div class="icat">${escapeHtml(it.category)}</div>
+            <div><span class="itype itype-${it.type}">${it.type}</span></div>
+            <div class="idesc">${escapeHtml(it.description)}</div>
+          </div>
+        `).join('')}
+      </div>
+    </article>
+  `).join('');
+}
+
+async function loadUpdates() {
+  try {
+    const data = await WAVE.api('/updates?limit=30');
+    allUpdates = data.updates;
+    renderUpdates(allUpdates);
+  } catch (e) {
+    document.getElementById('updates-area').innerHTML = `<div class="alert alert--err">Erro: ${e.message}</div>`;
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  loadUpdates();
+  document.getElementById('search').addEventListener('input', (e) => {
+    const q = e.target.value.toLowerCase().trim();
+    if (!q) return renderUpdates(allUpdates);
+    const filtered = allUpdates.filter(u =>
+      u.title.toLowerCase().includes(q) ||
+      (u.subtitle || '').toLowerCase().includes(q) ||
+      (u.items || []).some(i => i.description.toLowerCase().includes(q) || i.category.toLowerCase().includes(q))
+    );
+    renderUpdates(filtered);
+  });
+});
+</script>
+</body>
+</html>

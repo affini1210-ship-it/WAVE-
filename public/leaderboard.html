@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Leaderboard — WAVE</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800;900&family=Rajdhani:wght@400;500;600;700&family=Bebas+Neue&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/style.css" />
+<link rel="stylesheet" href="/css/pages.css" />
+</head>
+<body>
+
+<div id="nav-slot"></div>
+
+<main>
+<div class="page-wrap">
+  <div class="page-hero reveal">
+    <div class="page-hero-content">
+      <div class="page-hero-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="13 17 18 12 13 7"/><polyline points="6 17 11 12 6 7"/></svg>
+      </div>
+      <div class="page-hero-text">
+        <span class="eyebrow-tag">Tabela de Líderes</span>
+        <h1>Leader<span class="accent">board</span></h1>
+        <p>Os melhores jogadores e clãs da WAVE, classificados por uma fórmula que combina vitórias, K/D, posição média e abates por partida.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="metric-row reveal d-1">
+    <div class="metric-card"><div class="pct">30%</div><div class="lbl">Win Rate</div></div>
+    <div class="metric-card"><div class="pct">25%</div><div class="lbl">K/D Ratio</div></div>
+    <div class="metric-card"><div class="pct">25%</div><div class="lbl">Posição Média</div></div>
+    <div class="metric-card"><div class="pct">20%</div><div class="lbl">Kills/Partida</div></div>
+  </div>
+
+  <div class="reveal d-2" style="margin-bottom: 24px;">
+    <div class="search-bar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input type="text" id="search" placeholder="Buscar por nome, clã ou ID..." />
+      <button class="btn btn--primary" id="search-btn">→</button>
+    </div>
+  </div>
+
+  <div class="tabs reveal d-3" id="type-tabs">
+    <button class="tab active" data-type="user">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      Usuário
+    </button>
+    <button class="tab" data-type="clan">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      Clã
+    </button>
+  </div>
+
+  <div id="lb-area" class="reveal d-4">
+    <div class="loading-state"><span class="spinner"></span> Carregando leaderboard…</div>
+  </div>
+</div>
+</main>
+
+<div id="footer-slot"></div>
+
+<script src="/js/main.js"></script>
+<script src="/js/layout.js"></script>
+<script src="/js/auth.js"></script>
+<script>
+let activeType = 'user';
+let activeSearch = '';
+
+function escapeHtml(s) {
+  return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+async function loadLeaderboard() {
+  const area = document.getElementById('lb-area');
+  area.innerHTML = '<div class="loading-state"><span class="spinner"></span> Carregando…</div>';
+  try {
+    const params = new URLSearchParams({ limit: 50 });
+    if (activeSearch) params.set('q', activeSearch);
+    const data = await WAVE.api('/leaderboard?' + params.toString());
+    if (!data.leaderboard.length) {
+      area.innerHTML = '<div class="empty">Nenhum jogador encontrado. Os rankings aparecerão aqui após as primeiras partidas.</div>';
+      return;
+    }
+    let rows;
+    if (activeType === 'clan') {
+      // Agrupa por clã
+      const clans = {};
+      for (const p of data.leaderboard) {
+        const cl = p.clan || 'SEM CLÃ';
+        if (!clans[cl]) clans[cl] = { name: cl, members: 0, kills: 0, wins: 0, matches: 0, rating: 0 };
+        clans[cl].members++;
+        clans[cl].kills += p.total_kills;
+        clans[cl].wins += p.total_wins;
+        clans[cl].matches += p.total_matches;
+        clans[cl].rating += parseFloat(p.final_rating || 0);
+      }
+      const arr = Object.values(clans).sort((a, b) => b.rating - a.rating);
+      rows = arr.map((c, i) => `
+        <tr>
+          <td><span class="pos pos-${i + 1}">${i + 1}</span></td>
+          <td><div class="player-cell"><div class="player-av">${c.name.charAt(0).toUpperCase()}</div><div><div class="player-name">${escapeHtml(c.name)}</div><div class="player-clan">${c.members} membros</div></div></div></td>
+          <td class="num">${WAVE.fmt.num(c.kills)}</td>
+          <td>${c.matches > 0 ? (c.wins / c.matches * 100).toFixed(1) : 0}%</td>
+          <td>${c.matches}</td>
+          <td class="num">${c.rating.toFixed(0)}</td>
+        </tr>
+      `).join('');
+      area.innerHTML = `
+        <div class="tbl-wrap">
+          <table class="tbl">
+            <thead><tr><th>#</th><th>Clã</th><th>Kills</th><th>Win Rate</th><th>Partidas</th><th>Pontos</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+      `;
+    } else {
+      rows = data.leaderboard.map(p => `
+        <tr>
+          <td><span class="pos pos-${p.position}">${p.position}</span></td>
+          <td>
+            <div class="player-cell">
+              <div class="player-av">${(p.player_name || '?').charAt(0).toUpperCase()}</div>
+              <div>
+                <div class="player-name">${escapeHtml(p.player_name)}</div>
+                ${p.clan ? `<div class="player-clan">${escapeHtml(p.clan)}</div>` : ''}
+              </div>
+            </div>
+          </td>
+          <td>${p.win_rate}%</td>
+          <td>${p.kd}</td>
+          <td>${p.kpm}</td>
+          <td class="num">${WAVE.fmt.num(p.total_kills)}</td>
+          <td class="num">${parseFloat(p.final_rating).toFixed(0)}</td>
+        </tr>
+      `).join('');
+      area.innerHTML = `
+        <div class="tbl-wrap">
+          <table class="tbl">
+            <thead><tr><th>#</th><th>Jogador</th><th>Win Rate</th><th>K/D</th><th>K/Partida</th><th>Kills</th><th>Pontos</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+      `;
+    }
+  } catch (e) {
+    area.innerHTML = `<div class="alert alert--err">Erro: ${e.message}</div>`;
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('#type-tabs .tab').forEach(t => {
+    t.addEventListener('click', () => {
+      document.querySelectorAll('#type-tabs .tab').forEach(x => x.classList.remove('active'));
+      t.classList.add('active');
+      activeType = t.dataset.type;
+      loadLeaderboard();
+    });
+  });
+  document.getElementById('search-btn').addEventListener('click', () => {
+    activeSearch = document.getElementById('search').value.trim();
+    loadLeaderboard();
+  });
+  document.getElementById('search').addEventListener('keypress', (e) => {
+    if (e.key === 'Enter') { activeSearch = e.target.value.trim(); loadLeaderboard(); }
+  });
+  loadLeaderboard();
+});
+</script>
+</body>
+</html>

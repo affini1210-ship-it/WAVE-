@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Cadastro — WAVE</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800;900&family=Rajdhani:wght@400;500;600;700&family=Bebas+Neue&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/style.css" />
+<link rel="stylesheet" href="/css/pages.css" />
+</head>
+<body>
+
+<div id="nav-slot"></div>
+
+<main>
+<div class="auth-wrap">
+  <div class="auth-card reveal">
+    <div class="auth-logo">
+      <a href="/" class="brand">
+        <span class="brand-mark">
+          <svg viewBox="0 0 40 40" fill="none">
+            <path d="M2 22 Q 8 8, 14 22 T 26 22 T 38 22" stroke="#00e5ff" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span class="brand-name">WAVE</span>
+      </a>
+    </div>
+    <h2>Crie sua conta</h2>
+    <p class="lead">Cadastre-se para participar da comunidade WAVE.</p>
+
+    <form id="reg-form">
+      <div class="form-row">
+        <label for="username">Usuário</label>
+        <input type="text" id="username" name="username" autocomplete="username" placeholder="seu_usuario" required minlength="3" maxlength="32" pattern="[a-zA-Z0-9_.\-]+" />
+      </div>
+      <div class="form-row">
+        <label for="display_name">Nome de exibição (opcional)</label>
+        <input type="text" id="display_name" name="display_name" placeholder="Como você quer ser chamado" maxlength="64" />
+      </div>
+      <div class="form-row">
+        <label for="password">Senha (mín. 6 caracteres)</label>
+        <input type="password" id="password" name="password" autocomplete="new-password" placeholder="••••••••" required minlength="6" />
+      </div>
+      <button type="submit" class="btn btn--primary btn--block">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+        Criar Conta
+      </button>
+    </form>
+
+    <div class="auth-foot">
+      Já tem conta? <a href="/login">Entrar</a>
+    </div>
+  </div>
+</div>
+</main>
+
+<script src="/js/main.js"></script>
+<script src="/js/layout.js"></script>
+<script src="/js/auth.js"></script>
+<script>
+document.getElementById('reg-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = e.target.querySelector('button');
+  const orig = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Criando...';
+  try {
+    await WAVE.auth.register({
+      username: document.getElementById('username').value.trim(),
+      display_name: document.getElementById('display_name').value.trim() || undefined,
+      password: document.getElementById('password').value,
+    });
+    WAVE.toast('Conta criada!', 'success');
+    setTimeout(() => location.href = '/', 600);
+  } catch (err) {
+    WAVE.toast(err.message || 'Erro no cadastro', 'error');
+    btn.disabled = false;
+    btn.innerHTML = orig;
+  }
+});
+</script>
+</body>
+</html>

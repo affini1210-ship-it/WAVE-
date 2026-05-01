@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Entrar — WAVE</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800;900&family=Rajdhani:wght@400;500;600;700&family=Bebas+Neue&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/style.css" />
+<link rel="stylesheet" href="/css/pages.css" />
+</head>
+<body>
+
+<div id="nav-slot"></div>
+
+<main>
+<div class="auth-wrap">
+  <div class="auth-card reveal">
+    <div class="auth-logo">
+      <a href="/" class="brand">
+        <span class="brand-mark">
+          <svg viewBox="0 0 40 40" fill="none">
+            <path d="M2 22 Q 8 8, 14 22 T 26 22 T 38 22" stroke="#00e5ff" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span class="brand-name">WAVE</span>
+      </a>
+    </div>
+    <h2>Bem-vindo de volta</h2>
+    <p class="lead">Faça login para acessar sua conta WAVE.</p>
+
+    <form id="login-form">
+      <div class="form-row">
+        <label for="username">Usuário</label>
+        <input type="text" id="username" name="username" autocomplete="username" placeholder="seu_usuario" required />
+      </div>
+      <div class="form-row">
+        <label for="password">Senha</label>
+        <input type="password" id="password" name="password" autocomplete="current-password" placeholder="••••••••" required />
+      </div>
+      <button type="submit" class="btn btn--primary btn--block">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+        Entrar
+      </button>
+    </form>
+
+    <div class="auth-foot">
+      Não tem conta? <a href="/register">Cadastre-se</a>
+    </div>
+  </div>
+</div>
+</main>
+
+<script src="/js/main.js"></script>
+<script src="/js/layout.js"></script>
+<script src="/js/auth.js"></script>
+<script>
+document.getElementById('login-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = e.target.querySelector('button');
+  const orig = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Entrando...';
+  try {
+    const username = document.getElementById('username').value.trim();
+    const password = document.getElementById('password').value;
+    await WAVE.auth.login(username, password);
+    WAVE.toast('Login realizado!', 'success');
+    const next = new URLSearchParams(location.search).get('next') || '/';
+    setTimeout(() => location.href = next, 600);
+  } catch (err) {
+    WAVE.toast(err.message || 'Erro no login', 'error');
+    btn.disabled = false;
+    btn.innerHTML = orig;
+  }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Cronograma — WAVE</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800;900&family=Rajdhani:wght@400;500;600;700&family=Bebas+Neue&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/style.css" />
+<link rel="stylesheet" href="/css/pages.css" />
+</head>
+<body>
+
+<div id="nav-slot"></div>
+
+<main>
+<div class="page-wrap">
+  <div class="page-hero reveal">
+    <div class="page-hero-content">
+      <div class="page-hero-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      </div>
+      <div class="page-hero-text">
+        <span class="eyebrow-tag">Eventos da Semana</span>
+        <h1>Cronograma <span class="accent">WAVE</span></h1>
+        <p>Acompanhe os horários dos torneios, eventos diários e a Grande Final. Toda semana, novas oportunidades de chegar ao topo.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="week-strip reveal d-1" id="week-strip"></div>
+
+  <div id="events-area" class="reveal d-2">
+    <div class="loading-state"><span class="spinner"></span> Carregando eventos…</div>
+  </div>
+</div>
+</main>
+
+<div id="footer-slot"></div>
+
+<script src="/js/main.js"></script>
+<script src="/js/layout.js"></script>
+<script src="/js/auth.js"></script>
+<script>
+const TYPE_LABELS = {
+  classificatoria: 'CLASSIFICATÓRIA',
+  eliminatoria: 'ELIMINATÓRIA',
+  final: 'GRANDE FINAL',
+  daily: 'BOSS DAILY',
+  highlight: 'HIGHLIGHT',
+};
+
+function renderWeekStrip() {
+  const strip = document.getElementById('week-strip');
+  const today = new Date();
+  const weekday = today.getDay();
+  const monday = new Date(today);
+  // Move pra segunda da semana
+  const diff = weekday === 0 ? -6 : 1 - weekday;
+  monday.setDate(today.getDate() + diff);
+  const wd = ['DOM','SEG','TER','QUA','QUI','SEX','SÁB'];
+  let html = '';
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + i);
+    const isToday = d.toDateString() === today.toDateString();
+    const wdi = d.getDay();
+    html += `
+      <div class="day-card ${isToday ? 'today' : ''}" data-date="${d.toISOString().slice(0,10)}">
+        <div class="wd">${wd[wdi]}</div>
+        <div class="dn">${String(d.getDate()).padStart(2,'0')}</div>
+        ${isToday ? '<div class="badge-today">HOJE</div>' : ''}
+      </div>
+    `;
+  }
+  strip.innerHTML = html;
+}
+
+async function loadEvents() {
+  const area = document.getElementById('events-area');
+  area.innerHTML = '<div class="loading-state"><span class="spinner"></span> Carregando eventos…</div>';
+  try {
+    const data = await WAVE.api('/events?week=current');
+    if (!data.events.length) {
+      area.innerHTML = '<div class="empty">Nenhum evento agendado para esta semana.</div>';
+      return;
+    }
+    // Agrupa por data
+    const byDate = {};
+    for (const ev of data.events) {
+      const k = ev.event_date.slice(0,10);
+      (byDate[k] = byDate[k] || []).push(ev);
+    }
+    let html = '';
+    for (const date of Object.keys(byDate).sort()) {
+      const dt = new Date(date + 'T00:00:00');
+      html += `
+        <h3 style="font-family:var(--font-display); margin: 30px 0 16px; color: var(--white); letter-spacing: 0.04em; font-size: 18px;">
+          <span style="color: var(--neon-cyan);">${WAVE.fmt.weekday(date)}</span> · ${WAVE.fmt.date(date)}
+        </h3>
+      `;
+      for (const ev of byDate[date]) {
+        const isFinal = ev.type === 'final';
+        const prizeText = ev.prize_amount
+          ? `<div class="pv ${isFinal ? '' : 'cyan'}">${WAVE.fmt.money(ev.prize_amount)}</div>`
+          : `<div class="pv cyan" style="font-size: 14px; letter-spacing: 0.18em;">${ev.prize_text || '—'}</div>`;
+        html += `
+          <div class="event-stage ${isFinal ? 'final' : ''}">
+            <div class="event-time">
+              <div class="h">${WAVE.fmt.time(ev.start_time) || '--:--'}</div>
+              <div class="l">${TYPE_LABELS[ev.type] || ev.type.toUpperCase()}</div>
+            </div>
+            <div class="event-info">
+              <h3>${ev.title}</h3>
+              ${ev.subtitle ? `<p>${ev.subtitle}</p>` : ''}
+              ${ev.description ? `<p style="margin-top: 6px;">${ev.description}</p>` : ''}
+            </div>
+            <div class="event-prize">
+              <div class="pl">Premiação</div>
+              ${prizeText}
+            </div>
+          </div>
+        `;
+      }
+    }
+    area.innerHTML = html;
+  } catch (e) {
+    area.innerHTML = `<div class="alert alert--err">Erro ao carregar: ${e.message}</div>`;
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  renderWeekStrip();
+  loadEvents();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Admin — WAVE</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800;900&family=Rajdhani:wght@400;500;600;700&family=Bebas+Neue&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/style.css" />
+<link rel="stylesheet" href="/css/pages.css" />
+</head>
+<body>
+
+<div id="nav-slot"></div>
+
+<main>
+<div class="page-wrap">
+  <div class="page-hero reveal">
+    <div class="page-hero-content">
+      <div class="page-hero-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 6v6c0 5 3.5 9.5 8 10 4.5-.5 8-5 8-10V6l-8-4z"/></svg>
+      </div>
+      <div class="page-hero-text">
+        <span class="eyebrow-tag">Painel Restrito</span>
+        <h1>Admin <span class="accent">WAVE</span></h1>
+        <p>Apenas administradores (IDs 1-5) têm acesso. Aqui você gerencia atualizações, loja, eventos, estatísticas e usuários.</p>
+      </div>
+    </div>
+  </div>
+
+  <div id="admin-app">
+    <div class="loading-state"><span class="spinner"></span> Verificando permissões…</div>
+  </div>
+</div>
+</main>
+
+<div id="footer-slot"></div>
+
+<script src="/js/main.js"></script>
+<script src="/js/layout.js"></script>
+<script src="/js/auth.js"></script>
+<script>
+const SECTIONS = [
+  { id: 'updates', label: 'Atualizações', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4"/><path d="M12 18v4"/></svg>' },
+  { id: 'products', label: 'Loja' },
+  { id: 'events', label: 'Eventos' },
+  { id: 'stats', label: 'Stats' },
+  { id: 'users', label: 'Usuários' },
+];
+
+function escapeHtml(s) { return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+function buildShell() {
+  document.getElementById('admin-app').innerHTML = `
+    <div class="admin-tabs">
+      ${SECTIONS.map((s, i) => `
+        <button class="tab ${i === 0 ? 'active' : ''}" data-sec="${s.id}">${s.label}</button>
+      `).join('')}
+    </div>
+
+    <!-- ATUALIZAÇÕES -->
+    <div class="admin-section active" id="sec-updates">
+      <div class="admin-form">
+        <h3>+ Nova Atualização</h3>
+        <div class="form-grid">
+          <div class="form-row">
+            <label>Título</label>
+            <input id="u-title" placeholder="Ex.: Atualização semanal #3" required />
+          </div>
+          <div class="form-row">
+            <label>Data</label>
+            <input id="u-date" type="date" required />
+          </div>
+        </div>
+        <div class="form-row">
+          <label>Subtítulo</label>
+          <input id="u-subtitle" placeholder="Resumo curto desta atualização" />
+        </div>
+
+        <h3 style="margin-top: 24px;">Itens</h3>
+        <div class="dyn-list" id="u-items"></div>
+        <button class="btn btn--ghost btn--sm" id="u-add-item">+ Adicionar item</button>
+
+        <div style="margin-top: 24px;">
+          <button class="btn btn--primary" id="u-save">Publicar atualização</button>
+        </div>
+      </div>
+
+      <h3 style="font-family: var(--font-display); color: var(--neon-cyan); letter-spacing: 0.18em; margin: 30px 0 16px; text-transform: uppercase; font-size: 14px;">Atualizações publicadas</h3>
+      <div id="updates-list"><div class="loading-state"><span class="spinner"></span></div></div>
+    </div>
+
+    <!-- LOJA -->
+    <div class="admin-section" id="sec-products">
+      <div class="admin-form">
+        <h3>+ Novo Produto</h3>
+        <div class="form-grid">
+          <div class="form-row"><label>Nome</label><input id="p-name" required /></div>
+          <div class="form-row"><label>Preço (R$)</label><input id="p-price" type="number" step="0.01" required /></div>
+        </div>
+        <div class="form-grid">
+          <div class="form-row"><label>Categoria</label>
+            <select id="p-category">
+              <option value="vip">VIP</option>
+              <option value="skin">Skin</option>
+              <option value="pacote">Pacote</option>
+              <option value="moeda">Moeda</option>
+              <option value="geral">Geral</option>
+            </select>
+          </div>
+          <div class="form-row"><label>URL imagem (opcional)</label><input id="p-img" placeholder="https://..." /></div>
+        </div>
+        <div class="form-row"><label>Descrição</label><textarea id="p-desc" rows="3"></textarea></div>
+        <div class="form-row"><label><input type="checkbox" id="p-featured" style="width:auto;margin-right:8px;" /> Marcar como destaque</label></div>
+        <button class="btn btn--primary" id="p-save">Adicionar produto</button>
+      </div>
+
+      <div id="products-list"><div class="loading-state"><span class="spinner"></span></div></div>
+    </div>
+
+    <!-- EVENTOS -->
+    <div class="admin-section" id="sec-events">
+      <div class="admin-form">
+        <h3>+ Novo Evento</h3>
+        <div class="form-grid">
+          <div class="form-row"><label>Título</label><input id="e-title" required /></div>
+          <div class="form-row"><label>Tipo</label>
+            <select id="e-type">
+              <option value="classificatoria">Classificatória</option>
+              <option value="eliminatoria">Eliminatória</option>
+              <option value="final">Final</option>
+              <option value="daily">Daily</option>
+              <option value="highlight">Highlight</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row"><label>Subtítulo</label><input id="e-subtitle" /></div>
+        <div class="form-grid">
+          <div class="form-row"><label>Data</label><input type="date" id="e-date" required /></div>
+          <div class="form-row"><label>Hora início</label><input type="time" id="e-start" /></div>
+        </div>
+        <div class="form-grid">
+          <div class="form-row"><label>Hora fim</label><input type="time" id="e-end" /></div>
+          <div class="form-row"><label>Prêmio (R$, opcional)</label><input type="number" id="e-prize" step="0.01" /></div>
+        </div>
+        <div class="form-row"><label>Texto do prêmio (alternativo)</label><input id="e-prize-text" placeholder="Ex.: Vaga na final" /></div>
+        <div class="form-row"><label>Descrição</label><textarea id="e-desc" rows="3"></textarea></div>
+        <button class="btn btn--primary" id="e-save">Criar evento</button>
+      </div>
+
+      <div id="events-list"><div class="loading-state"><span class="spinner"></span></div></div>
+    </div>
+
+    <!-- STATS -->
+    <div class="admin-section" id="sec-stats">
+      <div class="admin-form">
+        <h3>Estatísticas do Servidor</h3>
+        <p class="muted" style="margin-bottom: 20px;">Estes valores aparecem na home e nos cards de stats.</p>
+        <div class="form-grid">
+          <div class="form-row"><label>Online agora</label><input type="number" id="s-online" /></div>
+          <div class="form-row"><label>Pico hoje</label><input type="number" id="s-peak" /></div>
+        </div>
+        <div class="form-grid">
+          <div class="form-row"><label>Total de contas</label><input type="number" id="s-accounts" /></div>
+          <div class="form-row"><label>Total de eventos</label><input type="number" id="s-events" /></div>
+        </div>
+        <div class="form-row"><label>Uptime (%)</label><input type="number" step="0.01" id="s-uptime" /></div>
+        <button class="btn btn--primary" id="s-save">Salvar estatísticas</button>
+      </div>
+    </div>
+
+    <!-- USUÁRIOS -->
+    <div class="admin-section" id="sec-users">
+      <div class="admin-form">
+        <h3>Buscar usuário</h3>
+        <div class="search-bar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input id="usr-search" placeholder="Nome ou ID..." />
+          <button class="btn btn--primary" id="usr-search-btn">Buscar</button>
+        </div>
+      </div>
+      <div id="users-list"><div class="loading-state"><span class="spinner"></span></div></div>
+    </div>
+  `;
+}
+
+// ===== UPDATE ITEMS DINÂMICOS =====
+function addItemRow() {
+  const list = document.getElementById('u-items');
+  const row = document.createElement('div');
+  row.className = 'dyn-row';
+  row.innerHTML = `
+    <input class="i-cat" placeholder="CATEGORIA" />
+    <select class="i-type">
+      <option>NOVIDADE</option>
+      <option>MELHORIA</option>
+      <option>CORREÇÃO</option>
+      <option>AJUSTE</option>
+    </select>
+    <input class="i-desc" placeholder="Descrição do item" />
+    <button type="button" title="Remover">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+  `;
+  row.querySelector('button').addEventListener('click', () => row.remove());
+  list.appendChild(row);
+}
+
+// ===== UPDATES =====
+async function loadUpdates() {
+  const list = document.getElementById('updates-list');
+  try {
+    const data = await WAVE.api('/updates?limit=20');
+    if (!data.updates.length) return list.innerHTML = '<div class="empty">Nenhuma atualização ainda.</div>';
+    list.innerHTML = data.updates.map(u => `
+      <div class="card card-corners" style="margin-bottom: 14px;">
+        <div class="flex-between">
+          <div>
+            <strong style="font-family: var(--font-display); color: var(--white); font-size: 17px;">${escapeHtml(u.title)}</strong>
+            ${u.is_new ? ' <span class="badge badge--new">NOVO</span>' : ''}
+            <div class="muted" style="margin-top: 4px;">${WAVE.fmt.date(u.update_date)} · ${u.items.length} itens</div>
+          </div>
+          <button class="btn btn--danger btn--sm" data-id="${u.id}" data-action="del-update">Excluir</button>
+        </div>
+      </div>
+    `).join('');
+    list.querySelectorAll('[data-action="del-update"]').forEach(b => {
+      b.addEventListener('click', async () => {
+        if (!confirm('Excluir esta atualização?')) return;
+        try {
+          await WAVE.api(`/admin/updates/${b.dataset.id}`, { method: 'DELETE' });
+          WAVE.toast('Atualização excluída', 'success');
+          loadUpdates();
+        } catch (e) { WAVE.toast(e.message, 'error'); }
+      });
+    });
+  } catch (e) { list.innerHTML = `<div class="alert alert--err">${e.message}</div>`; }
+}
+
+async function saveUpdate() {
+  try {
+    const items = [...document.querySelectorAll('#u-items .dyn-row')].map(r => ({
+      category: r.querySelector('.i-cat').value.trim().toUpperCase(),
+      type: r.querySelector('.i-type').value,
+      description: r.querySelector('.i-desc').value.trim(),
+    })).filter(i => i.category && i.description);
+
+    if (!items.length) return WAVE.toast('Adicione pelo menos um item.', 'error');
+
+    await WAVE.api('/admin/updates', {
+      method: 'POST',
+      body: {
+        title: document.getElementById('u-title').value.trim(),
+        subtitle: document.getElementById('u-subtitle').value.trim() || undefined,
+        update_date: document.getElementById('u-date').value,
+        is_new: 1,
+        published: 1,
+        items,
+      },
+    });
+    WAVE.toast('Atualização publicada!', 'success');
+    document.getElementById('u-title').value = '';
+    document.getElementById('u-subtitle').value = '';
+    document.getElementById('u-items').innerHTML = '';
+    addItemRow();
+    loadUpdates();
+  } catch (e) { WAVE.toast(e.message, 'error'); }
+}
+
+// ===== PRODUCTS =====
+async function loadProducts() {
+  const list = document.getElementById('products-list');
+  try {
+    const data = await WAVE.api('/products');
+    if (!data.products.length) return list.innerHTML = '<div class="empty">Nenhum produto cadastrado.</div>';
+    list.innerHTML = `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Produto</th><th>Categoria</th><th>Preço</th><th>Destaque</th><th></th></tr></thead><tbody>
+      ${data.products.map(p => `
+        <tr>
+          <td><strong style="color: var(--white);">${escapeHtml(p.name)}</strong></td>
+          <td>${escapeHtml(p.category)}</td>
+          <td class="num">${WAVE.fmt.money(p.price)}</td>
+          <td>${p.featured ? '<span class="badge badge--new">SIM</span>' : '—'}</td>
+          <td><button class="btn btn--danger btn--sm" data-id="${p.id}" data-action="del-prod">×</button></td>
+        </tr>
+      `).join('')}
+    </tbody></table></div>`;
+    list.querySelectorAll('[data-action="del-prod"]').forEach(b => b.addEventListener('click', async () => {
+      if (!confirm('Excluir produto?')) return;
+      try { await WAVE.api(`/admin/products/${b.dataset.id}`, { method: 'DELETE' }); WAVE.toast('Excluído', 'success'); loadProducts(); }
+      catch (e) { WAVE.toast(e.message, 'error'); }
+    }));
+  } catch (e) { list.innerHTML = `<div class="alert alert--err">${e.message}</div>`; }
+}
+
+async function saveProduct() {
+  try {
+    await WAVE.api('/admin/products', {
+      method: 'POST',
+      body: {
+        name: document.getElementById('p-name').value.trim(),
+        price: parseFloat(document.getElementById('p-price').value),
+        category: document.getElementById('p-category').value,
+        image_url: document.getElementById('p-img').value.trim() || undefined,
+        description: document.getElementById('p-desc').value.trim() || undefined,
+        featured: document.getElementById('p-featured').checked ? 1 : 0,
+      },
+    });
+    WAVE.toast('Produto criado!', 'success');
+    ['p-name','p-price','p-img','p-desc'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('p-featured').checked = false;
+    loadProducts();
+  } catch (e) { WAVE.toast(e.message, 'error'); }
+}
+
+// ===== EVENTS =====
+async function loadEvents() {
+  const list = document.getElementById('events-list');
+  try {
+    const data = await WAVE.api('/events?week=all');
+    if (!data.events.length) return list.innerHTML = '<div class="empty">Nenhum evento.</div>';
+    list.innerHTML = `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Data</th><th>Hora</th><th>Título</th><th>Tipo</th><th>Prêmio</th><th></th></tr></thead><tbody>
+      ${data.events.map(e => `
+        <tr>
+          <td>${WAVE.fmt.date(e.event_date)}</td>
+          <td>${WAVE.fmt.time(e.start_time) || '—'}</td>
+          <td><strong style="color: var(--white);">${escapeHtml(e.title)}</strong></td>
+          <td>${escapeHtml(e.type)}</td>
+          <td>${e.prize_amount ? WAVE.fmt.money(e.prize_amount) : (e.prize_text || '—')}</td>
+          <td><button class="btn btn--danger btn--sm" data-id="${e.id}" data-action="del-evt">×</button></td>
+        </tr>
+      `).join('')}
+    </tbody></table></div>`;
+    list.querySelectorAll('[data-action="del-evt"]').forEach(b => b.addEventListener('click', async () => {
+      if (!confirm('Excluir evento?')) return;
+      try { await WAVE.api(`/admin/events/${b.dataset.id}`, { method: 'DELETE' }); WAVE.toast('Excluído', 'success'); loadEvents(); }
+      catch (e) { WAVE.toast(e.message, 'error'); }
+    }));
+  } catch (e) { list.innerHTML = `<div class="alert alert--err">${e.message}</div>`; }
+}
+
+async function saveEvent() {
+  try {
+    await WAVE.api('/admin/events', {
+      method: 'POST',
+      body: {
+        title: document.getElementById('e-title').value.trim(),
+        subtitle: document.getElementById('e-subtitle').value.trim() || undefined,
+        description: document.getElementById('e-desc').value.trim() || undefined,
+        event_date: document.getElementById('e-date').value,
+        start_time: document.getElementById('e-start').value || undefined,
+        end_time: document.getElementById('e-end').value || undefined,
+        prize_amount: document.getElementById('e-prize').value ? parseFloat(document.getElementById('e-prize').value) : undefined,
+        prize_text: document.getElementById('e-prize-text').value.trim() || undefined,
+        type: document.getElementById('e-type').value,
+      },
+    });
+    WAVE.toast('Evento criado!', 'success');
+    ['e-title','e-subtitle','e-desc','e-date','e-start','e-end','e-prize','e-prize-text'].forEach(id => document.getElementById(id).value = '');
+    loadEvents();
+  } catch (e) { WAVE.toast(e.message, 'error'); }
+}
+
+// ===== STATS =====
+async function loadStats() {
+  try {
+    const data = await WAVE.api('/stats');
+    document.getElementById('s-online').value = data.online_players;
+    document.getElementById('s-peak').value = data.peak_today;
+    document.getElementById('s-accounts').value = data.total_accounts;
+    document.getElementById('s-events').value = data.events_count;
+    document.getElementById('s-uptime').value = data.uptime_percent;
+  } catch (e) { console.error(e); }
+}
+
+async function saveStats() {
+  try {
+    await WAVE.api('/admin/stats', {
+      method: 'PUT',
+      body: {
+        online_players: parseInt(document.getElementById('s-online').value || '0'),
+        peak_players_today: parseInt(document.getElementById('s-peak').value || '0'),
+        total_accounts: parseInt(document.getElementById('s-accounts').value || '0'),
+        events_count: parseInt(document.getElementById('s-events').value || '0'),
+        uptime_percent: parseFloat(document.getElementById('s-uptime').value || '99'),
+      },
+    });
+    WAVE.toast('Stats atualizados!', 'success');
+  } catch (e) { WAVE.toast(e.message, 'error'); }
+}
+
+// ===== USERS =====
+async function loadUsers(q) {
+  const list = document.getElementById('users-list');
+  try {
+    const data = await WAVE.api('/admin/users' + (q ? `?q=${encodeURIComponent(q)}` : ''));
+    if (!data.users.length) return list.innerHTML = '<div class="empty">Nenhum usuário encontrado.</div>';
+    list.innerHTML = `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>ID</th><th>Usuário</th><th>Role</th><th>Cadastro</th><th>Banido</th><th></th></tr></thead><tbody>
+      ${data.users.map(u => `
+        <tr>
+          <td class="num">${u.id}</td>
+          <td><strong style="color: var(--white);">${escapeHtml(u.username)}</strong>${u.display_name ? '<br><span class="muted" style="font-size: 12px;">' + escapeHtml(u.display_name) + '</span>' : ''}</td>
+          <td><span class="badge badge--ghost">${u.role.toUpperCase()}</span></td>
+          <td>${WAVE.fmt.date(u.created_at)}</td>
+          <td>${u.is_banned ? '<span class="badge badge--err">BANIDO</span>' : '—'}</td>
+          <td><button class="btn ${u.is_banned ? 'btn--ghost' : 'btn--danger'} btn--sm" data-id="${u.id}" data-banned="${u.is_banned}" data-action="ban">${u.is_banned ? 'Desbanir' : 'Banir'}</button></td>
+        </tr>
+      `).join('')}
+    </tbody></table></div>`;
+    list.querySelectorAll('[data-action="ban"]').forEach(b => b.addEventListener('click', async () => {
+      const banning = b.dataset.banned === '0';
+      if (!confirm(banning ? 'Banir este usuário?' : 'Desbanir este usuário?')) return;
+      try {
+        await WAVE.api(`/admin/users/${b.dataset.id}/ban`, { method: 'PUT', body: { banned: banning } });
+        WAVE.toast(banning ? 'Banido' : 'Desbanido', 'success');
+        loadUsers(q);
+      } catch (e) { WAVE.toast(e.message, 'error'); }
+    }));
+  } catch (e) { list.innerHTML = `<div class="alert alert--err">${e.message}</div>`; }
+}
+
+// ===== INIT =====
+document.addEventListener('DOMContentLoaded', async () => {
+  await WAVE.auth.fetchMe();
+  if (!WAVE.auth.requireAdmin()) return;
+
+  buildShell();
+
+  document.querySelectorAll('.admin-tabs .tab').forEach(t => {
+    t.addEventListener('click', () => {
+      document.querySelectorAll('.admin-tabs .tab').forEach(x => x.classList.remove('active'));
+      document.querySelectorAll('.admin-section').forEach(x => x.classList.remove('active'));
+      t.classList.add('active');
+      document.getElementById('sec-' + t.dataset.sec).classList.add('active');
+      // Lazy load
+      if (t.dataset.sec === 'products') loadProducts();
+      if (t.dataset.sec === 'events') loadEvents();
+      if (t.dataset.sec === 'stats') loadStats();
+      if (t.dataset.sec === 'users') loadUsers();
+    });
+  });
+
+  // Update form
+  document.getElementById('u-add-item').addEventListener('click', addItemRow);
+  document.getElementById('u-save').addEventListener('click', saveUpdate);
+  document.getElementById('u-date').valueAsDate = new Date();
+  addItemRow();
+  loadUpdates();
+
+  // Product form
+  document.getElementById('p-save').addEventListener('click', saveProduct);
+
+  // Event form
+  document.getElementById('e-save').addEventListener('click', saveEvent);
+
+  // Stats form
+  document.getElementById('s-save').addEventListener('click', saveStats);
+
+  // Users
+  document.getElementById('usr-search-btn').addEventListener('click', () => loadUsers(document.getElementById('usr-search').value.trim()));
+  document.getElementById('usr-search').addEventListener('keypress', (e) => { if (e.key === 'Enter') loadUsers(e.target.value.trim()); });
+});
+</script>
+</body>
+</html>
